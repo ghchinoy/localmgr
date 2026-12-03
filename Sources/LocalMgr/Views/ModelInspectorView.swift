@@ -160,7 +160,6 @@ struct ModelInspectorView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
-                    .keyboardShortcut(".", modifiers: [.command])
                 } else {
                     Button(action: { runner.startModel(model) }) {
                         Label("Start Runner", systemImage: "play.fill")
@@ -168,7 +167,6 @@ struct ModelInspectorView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(.green)
                     .disabled(!isEngineReady)
-                    .keyboardShortcut("r", modifiers: [.command])
                 }
             }
             .padding()
@@ -313,11 +311,12 @@ struct ModelInspectorView: View {
             .cornerRadius(8)
 
             // Tabs
-            Picker("", selection: $selectedTab) {
+            Picker("Inspector Tab", selection: $selectedTab) {
                 Text("Configuration & Info").tag(0)
                 Text("Live Logs").tag(1)
                 Text("Quick Test Ping").tag(2)
             }
+            .labelsHidden()
             .pickerStyle(.segmented)
 
             if selectedTab == 0 {

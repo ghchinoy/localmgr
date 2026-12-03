@@ -17,3 +17,6 @@
 
 # Local agent run files
 .serena/
+
+# Beads / Dolt files (added by bd init)
+*.gate.lock*

@@ -27,42 +27,123 @@ struct ModelTelemetrySummary: Identifiable {
 @MainActor
 class TelemetryStore: ObservableObject {
     @Published var records: [TelemetryRecord] = []
+    @Published var expandedRecords: [ExpandedTelemetryRecord] = []
     @Published var modelSummaries: [String: ModelTelemetrySummary] = [:]
+    @Published var recommendations: [ParameterRecommendation] = []
 
     private let fileManager = FileManager.default
-    private var storageURL: URL {
+    private var sqliteEngine: SQLiteTelemetryEngine?
+    private let parameterAdvisor = ParameterAdvisor()
+
+    private var telemetryDirURL: URL {
         let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         let dir = appSupport.appendingPathComponent("LocalMgr/Telemetry", isDirectory: true)
         try? fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("history.jsonl")
+        return dir
+    }
+
+    private var legacyJSONLURL: URL {
+        return telemetryDirURL.appendingPathComponent("history.jsonl")
     }
 
     init() {
+        let dir = telemetryDirURL
+        let engine = SQLiteTelemetryEngine(directoryURL: dir)
+        self.sqliteEngine = engine
+        
+        // Migrate legacy history.jsonl if present on first boot
+        engine.migrateFromJSONL(jsonlURL: legacyJSONLURL)
+        
         loadHistory()
     }
 
-    func record(modelName: String, engine: String, ttftMs: Double, durationMs: Double, promptTokens: Int, completionTokens: Int, cachedTokens: Int, thermalState: String) {
+    // MARK: - Expanded Telemetry Recording (OTel GenAI Aligned)
+
+    func recordExpanded(
+        modelName: String,
+        engine: String,
+        ttftMs: Double,
+        durationMs: Double,
+        promptTokens: Int,
+        completionTokens: Int,
+        cachedTokens: Int,
+        reasoningTokens: Int = 0,
+        activeContextLength: Int = 8192,
+        thermalState: String,
+        promptText: String? = nil
+    ) {
         let tps = (durationMs > 0 && completionTokens > 0) ? (Double(completionTokens) / (durationMs / 1000.0)) : 0.0
-        let rec = TelemetryRecord(
+        let itlMs = (durationMs > 0 && completionTokens > 1) ? ((durationMs - ttftMs) / Double(completionTokens - 1)) : 0.0
+        let contentHash = promptText.map { SQLiteTelemetryEngine.computeContentHash($0) }
+
+        let expRec = ExpandedTelemetryRecord(
             timestamp: Date(),
             modelName: modelName,
             engine: engine,
             ttftMs: ttftMs,
+            durationMs: durationMs,
             tps: tps,
             promptTokens: promptTokens,
             completionTokens: completionTokens,
             cachedTokens: cachedTokens,
-            thermalState: thermalState
+            reasoningTokens: reasoningTokens,
+            activeContextLength: activeContextLength,
+            interTokenLatencyMs: max(0.0, itlMs),
+            thermalState: thermalState,
+            promptContentHash: contentHash
         )
-        records.append(rec)
+
+        let legacyRec = TelemetryRecord(
+            id: expRec.id,
+            timestamp: expRec.timestamp,
+            modelName: expRec.modelName,
+            engine: expRec.engine,
+            ttftMs: expRec.ttftMs,
+            tps: expRec.tps,
+            promptTokens: expRec.promptTokens,
+            completionTokens: expRec.completionTokens,
+            cachedTokens: expRec.cachedTokens,
+            thermalState: expRec.thermalState
+        )
+
+        records.append(legacyRec)
+        expandedRecords.append(expRec)
         recomputeSummaries()
-        appendToFile(rec)
+        sqliteEngine?.insert(expRec)
+    }
+
+    // Legacy overload for backwards compatibility
+    func record(
+        modelName: String,
+        engine: String,
+        ttftMs: Double,
+        durationMs: Double,
+        promptTokens: Int,
+        completionTokens: Int,
+        cachedTokens: Int,
+        thermalState: String
+    ) {
+        recordExpanded(
+            modelName: modelName,
+            engine: engine,
+            ttftMs: ttftMs,
+            durationMs: durationMs,
+            promptTokens: promptTokens,
+            completionTokens: completionTokens,
+            cachedTokens: cachedTokens,
+            reasoningTokens: 0,
+            activeContextLength: 8192,
+            thermalState: thermalState,
+            promptText: nil
+        )
     }
 
     func clearHistory() {
         records.removeAll()
+        expandedRecords.removeAll()
         modelSummaries.removeAll()
-        try? fileManager.removeItem(at: storageURL)
+        recommendations.removeAll()
+        sqliteEngine?.clearAll()
     }
 
     private func recomputeSummaries() {
@@ -94,33 +175,30 @@ class TelemetryStore: ObservableObject {
             )
         }
         modelSummaries = newSummaries
+
+        // Run Parameter Advisor analysis on expanded telemetry history
+        parameterAdvisor.analyze(records: expandedRecords)
+        self.recommendations = parameterAdvisor.recommendations
     }
 
     private func loadHistory() {
-        guard fileManager.fileExists(atPath: storageURL.path),
-              let content = try? String(contentsOf: storageURL, encoding: .utf8) else { return }
-        let lines = content.components(separatedBy: .newlines).filter { !$0.isEmpty }
-        let decoder = JSONDecoder()
-        var loaded: [TelemetryRecord] = []
-        for line in lines {
-            if let data = line.data(using: .utf8), let rec = try? decoder.decode(TelemetryRecord.self, from: data) {
-                loaded.append(rec)
-            }
+        guard let engine = sqliteEngine else { return }
+        let loaded = engine.fetchAll(limit: 5000)
+        self.expandedRecords = loaded
+        self.records = loaded.map {
+            TelemetryRecord(
+                id: $0.id,
+                timestamp: $0.timestamp,
+                modelName: $0.modelName,
+                engine: $0.engine,
+                ttftMs: $0.ttftMs,
+                tps: $0.tps,
+                promptTokens: $0.promptTokens,
+                completionTokens: $0.completionTokens,
+                cachedTokens: $0.cachedTokens,
+                thermalState: $0.thermalState
+            )
         }
-        self.records = loaded
         recomputeSummaries()
-    }
-
-    private func appendToFile(_ rec: TelemetryRecord) {
-        let encoder = JSONEncoder()
-        guard let data = try? encoder.encode(rec), let str = String(data: data, encoding: .utf8) else { return }
-        let line = str + "\n"
-        if fileManager.fileExists(atPath: storageURL.path), let handle = try? FileHandle(forWritingTo: storageURL) {
-            handle.seekToEndOfFile()
-            handle.write(Data(line.utf8))
-            try? handle.close()
-        } else {
-            try? line.write(to: storageURL, atomically: true, encoding: .utf8)
-        }
     }
 }

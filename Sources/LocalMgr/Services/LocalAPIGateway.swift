@@ -568,7 +568,8 @@ class LocalAPIGateway: ObservableObject {
         durationMs: Double,
         promptTokens: Int,
         completionTokens: Int,
-        cachedTokens: Int
+        cachedTokens: Int,
+        promptText: String? = nil
     ) {
         guard let active = runner.activeModel else { return }
         let thState: String
@@ -579,7 +580,8 @@ class LocalAPIGateway: ObservableObject {
         case .critical: thState = "Critical"
         @unknown default: thState = "Unknown"
         }
-        telemetry?.record(
+        let activeCtx = active.contextLength ?? appSettings?.defaultContextLength ?? 8192
+        telemetry?.recordExpanded(
             modelName: active.name,
             engine: active.engineType.rawValue,
             ttftMs: ttftMs,
@@ -587,7 +589,10 @@ class LocalAPIGateway: ObservableObject {
             promptTokens: promptTokens,
             completionTokens: completionTokens,
             cachedTokens: cachedTokens,
-            thermalState: thState
+            reasoningTokens: 0,
+            activeContextLength: activeCtx,
+            thermalState: thState,
+            promptText: promptText
         )
     }
 

@@ -65,8 +65,6 @@ class AppSettings: ObservableObject {
         if !customDownloadPath.isEmpty {
             return URL(fileURLWithPath: customDownloadPath)
         }
-        let defaultURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!.appendingPathComponent("LocalMgr/Models")
-        try? FileManager.default.createDirectory(at: defaultURL, withIntermediateDirectories: true)
-        return defaultURL
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!.appendingPathComponent("LocalMgr/Models")
     }
 }

@@ -1,6 +1,6 @@
 # LocalMgr
 
-**LocalMgr** is a standalone, native macOS application built with Swift 6 and SwiftUI, designed to orchestrate and manage local AI execution engines and models on Apple Silicon. It provides zero-copy unified memory protection, real-time hardware telemetry, and an built-in OpenAI-compatible reverse proxy.
+**LocalMgr** is a standalone, native macOS application built with Swift 6 and SwiftUI, designed to orchestrate and manage local AI execution engines and models on Apple Silicon. It provides zero-copy unified memory protection, real-time hardware telemetry, and a built-in OpenAI-compatible reverse proxy.
 
 <img width="1424" height="1038" alt="Image" src="https://github.com/user-attachments/assets/21218300-a4b0-43fc-a7b0-d7e3a29efb89" />
 
@@ -107,7 +107,7 @@ For ready-to-run programmatic clients in **Python** and **Go** (buffered + SSE s
 - **Go (`stdlib` only)**: `cd examples/go && go run .` ([source](examples/go/main.go))
 
 ### Scrape live Prometheus metrics and JSON stats
-LocalMgr records continuous runtime telemetry—including token volume, generation speed (`tok/s`), Time-to-First-Token (`TTFT`), KV cache hit rates, and thermal state—stored in append-only JSONL format at `~/Library/Application Support/LocalMgr/Telemetry/history.jsonl`. Scrape live observability endpoints directly from the gateway:
+LocalMgr records continuous runtime telemetry—including token volume, generation speed (`tok/s`), Time-to-First-Token (`TTFT`), KV cache hit rates, and thermal state—stored in an embedded SQLite database (WAL mode) at `~/Library/Application Support/LocalMgr/Telemetry/telemetry.sqlite` (with automatic migration from legacy `history.jsonl`). Scrape live observability endpoints directly from the gateway:
 
 ```bash
 # 1. Scrape Prometheus text exposition metrics
@@ -157,14 +157,14 @@ For deep dives into internal design decisions, routing architectures, and user w
 
 We welcome contributions! To ensure high reliability across macOS environments, please follow our development workflow:
 
-1. **Verify Your Environment**: Ensure Xcode 16+ and Swift 6 are installed. Verify builds pass locally using `make app`.
+1. **Verify Your Environment**: Ensure Xcode 16+ and Swift 6 are installed. Verify builds and unit tests pass locally using `swift test && make app`.
 2. **Issue Tracking with Beads (`bd`)**: This project uses **bd (beads)** for decentralized issue tracking:
    - Check unblocked tasks: `bd ready`
    - Create a new issue before starting work: `bd create "Feature or Bug Title" --type task --priority 2`
    - Close completed issues: `bd close <id>`
    - Review full workflow context: `bd prime`
 3. **Strict Concurrency**: All Swift code must compile under Swift 6 strict concurrency (`-strict-concurrency=complete`). When interfacing with non-isolated system APIs or network listeners (`NWListener`), ensure UI state updates are explicitly dispatched via `@MainActor`.
-4. **Submitting Changes**: Ensure tests pass, format code cleanly, and submit a pull request referencing the relevant bead issue ID.
+4. **Submitting Changes**: Ensure `swift test` passes with zero warnings, format code cleanly, and submit a pull request referencing the relevant bead issue ID.
 
 ---
 

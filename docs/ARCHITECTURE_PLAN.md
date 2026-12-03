@@ -54,11 +54,15 @@ By adopting key architectural patterns learned from open-source managers like Ja
 * **Phase 1 Priority (Native Swift Telemetry Parity - Completed in v0.4.0)**: Implements exact Envoy AI Gateway observability conventions (Prometheus counters `ai_gateway_llm_token_usage_total`, latency histograms `ai_gateway_llm_request_duration_seconds`, OTel spans) inside native `/metrics` and `/v1/stats` endpoints on `LocalAPIGateway` with zero container overhead.
 * **Phase 2 (Ops Sidecar Mode & Scaling Spectrum)**: Bridges standalone developer laptops with shared Mac Studio inference racks and remote GKE/K8s clusters, providing an optional containerized Envoy AI Gateway sidecar deployment profile (`envoyproxy/ai-gateway`) for hybrid cloud route failover and quota enforcement.
 
-### G. Enterprise Ops Telemetry Store & Monitoring Dashboard (CUJ-R2 / CUJ-6)
-* **Append-Only Persistent Storage**: Records every proxy completion event continuously to `~/Library/Application Support/LocalMgr/Telemetry/history.jsonl` using append-only `FileHandle` operations to ensure zero UI frame drops during high-speed token generation.
-* **Standardized Observability Metrics**: Exposes `GET /metrics` (Prometheus text exposition format) and `GET /v1/stats` (structured JSON) aligned with Envoy AI Gateway stat conventions (`ai_gateway_llm_requests_total`, `ai_gateway_llm_token_usage_total`, `ai_gateway_llm_upstream_health_status`).
-* **KV Cache & Thermal Accounting**: Parses `prompt_tokens_details.cached_tokens` to calculate prefix cache hit rates (`cached / prompt`) and correlates inference runs with live kernel thermal states (`ProcessInfo.processInfo.thermalState`).
+### G. Enterprise Ops Telemetry Store & SQLite Storage Evolution (CUJ-R2 / CUJ-6 / `localmgr-qrb`)
+* **SQLite Storage Layer (WAL Mode)**: Implemented via `SQLiteTelemetryEngine` as an embedded, index-accelerated **SQLite database** (`~/Library/Application Support/LocalMgr/Telemetry/telemetry.sqlite`) with Write-Ahead Logging (WAL) enabled. Eliminates startup RAM bloat and enables sub-millisecond time-window aggregations without loading full event histories into memory. Automatic, seamless one-time migration imports existing `history.jsonl` records on initial upgrade.
+* **OpenTelemetry GenAI Semantic Parity**: Captures standardized GenAI fields (`gen_ai.client.token.usage`, `gen_ai.server.time_to_first_token`, `gen_ai.server.time_per_output_token`), prompt/completion/cached tokens, and isolated `reasoning_tokens` for thinking models (Gemma 4 / DeepSeek-R1).
+* **Privacy-Preserving Content Hashes**: Computes a 16-character SHA-256 hash (`ComputeContentHash`) for each request prompt, allowing LocalMgr to correlate prefix cache hit rates, duplicate requests, and client thrashing patterns without ever storing or logging raw sensitive prompt text.
 * **Interactive Ops Dashboard**: Dedicated UI panel (`Cmd+Shift+O`) displaying lifetime request/token cards, thermal health, per-model comparative rankings, and an automated **One-Click Benchmark Matrix** harness.
+
+### H. Telemetry-Driven Parameter Advisor & Optimization Suggestions (`localmgr-1fe`)
+* **Client Thrashing & Saturation Detection**: Continuously evaluates context utilization ratios (`promptTokens / activeContextLength`). If an agent client (like OpenCode or Cursor) triggers frequent context compaction or operates near >80% saturation, the Advisor surfaces actionable context-expansion recommendations in the Ops Dashboard (`OpsDashboardView`).
+* **Thermal & Inter-Token Latency Tuning**: Correlates inter-token generation latency (TPOT) with Apple Silicon thermal states (`ProcessInfo.processInfo.thermalState`). When thermal throttling or high TPOT is detected under sustained generation, the Advisor recommends tuning thread counts or GPU layer offloading flags (`-ngl`).
 
 ---
 

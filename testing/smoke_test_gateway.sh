@@ -55,7 +55,15 @@ log_pass "Gateway reachable at $BASE_URL"
 
 MODEL_ID="${2:-}"
 if [[ -z "$MODEL_ID" ]]; then
-    MODEL_ID=$(curl -s --max-time 5 "$BASE_URL/v1/models" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['data'][0]['id'])" 2>/dev/null)
+    # 1. Try to get the currently running model ID from stats endpoint
+    stats_json=$(curl -s --max-time 5 "$BASE_URL/v1/stats" -o /dev/null)
+    MODEL_ID=$(echo "$stats_json" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('model') if d.get('model') else None)" 2>/dev/null)
+    
+    if [[ -z "$MODEL_ID" ]]; then
+        # 2. Fallback: fetch the ID of the first model if none is active/reported
+        MODEL_ID=$(curl -s --max-time 5 "$BASE_URL/v1/models" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['data'][0]['id'])" 2>/dev/null)
+    fi
+fi
 fi
 if [[ -z "$MODEL_ID" ]]; then
     log_fail "Could not determine a model ID from GET /v1/models -- pass one explicitly as the 2nd argument."

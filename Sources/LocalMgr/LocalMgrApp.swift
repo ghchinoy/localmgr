@@ -15,7 +15,7 @@ struct LocalMgrApp: App {
     @StateObject private var upstreamService = UpstreamEngineVersionService()
 
     var body: some Scene {
-        WindowGroup {
+        Window("LocalMgr", id: "main") {
             MainSplitView()
                 .environmentObject(catalogService)
                 .environmentObject(runnerManager)
@@ -44,7 +44,7 @@ struct LocalMgrApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             SidebarCommands()
-            CommandGroup(replacing: .newItem) {
+            CommandGroup(after: .newItem) {
                 Button("Add Local Folder...") {
                     catalogService.promptAddFolder()
                 }
@@ -71,6 +71,11 @@ struct LocalMgrApp: App {
                     catalogService.refreshCatalog()
                 }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
+
+                Button("Enterprise Ops Dashboard...") {
+                    NotificationCenter.default.post(name: NSNotification.Name("OpenOpsDashboard"), object: nil)
+                }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
 
                 Button("Discover Hub Models...") {
                     NotificationCenter.default.post(name: NSNotification.Name("OpenHubDiscovery"), object: nil)
@@ -107,5 +112,6 @@ struct LocalMgrApp: App {
                 Text(monitorService.shortMemorySummary)
             }
         }
+        .menuBarExtraStyle(.window)
     }
 }

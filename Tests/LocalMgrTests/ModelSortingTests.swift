@@ -152,8 +152,10 @@ final class ModelSortingTests: XCTestCase {
             throw XCTSkip("Skipping because /Users/ghchinoy/projects/gemma is not present")
         }
         let scanned = ModelCatalogService.scanFolders([gemmaDir])
-        XCTAssertGreaterThanOrEqual(scanned.count, 4, "Expected all 4 Gemma 4 models (2 GGUF + 2 MLX) in ../gemma")
-        for model in scanned {
+        // Exclude multimodal vision projector sidecars (mmproj-*.gguf), which are not standalone LLMs
+        let llmModels = scanned.filter { !$0.name.hasPrefix("mmproj-") }
+        XCTAssertGreaterThanOrEqual(llmModels.count, 4, "Expected all 4 Gemma 4 models (2 GGUF + 2 MLX) in ../gemma")
+        for model in llmModels {
             XCTAssertEqual(model.compatibilityTier, .verified, "Model \(model.name) should be classified as .verified")
             XCTAssertGreaterThan(model.sizeBytes, 1_000_000_000, "Model \(model.name) should report resolved multi-GB size")
         }

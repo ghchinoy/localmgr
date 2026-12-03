@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-03
+
+_Minor release (Build 25) evolving telemetry to an embedded SQLite database (WAL mode), expanding OpenTelemetry GenAI semantic conventions with SHA-256 prompt content hashing, and introducing a Telemetry-Driven Parameter Advisor._
+
+### Added
+- **SQLite Telemetry Storage Layer (WAL Mode):** Replaced `history.jsonl` dumping with a zero-dependency embedded `SQLiteTelemetryEngine` (`telemetry.sqlite`) running with Write-Ahead Logging (`PRAGMA journal_mode = WAL`) and index acceleration. Eliminates startup RAM bloat and enables sub-millisecond time-window aggregations without loading full event histories into memory (`[localmgr-qrb]`).
+- **Automatic Legacy JSONL Migration:** On initial startup, `SQLiteTelemetryEngine` automatically detects existing `history.jsonl` files and imports all historical records into the SQLite database in a single transaction, preserving historical metrics across upgrades (`[localmgr-qrb]`).
+- **Expanded OpenTelemetry GenAI Attributes & Content Hashing:** Gateway telemetry now captures active context length, reasoning tokens (for thinking models like Gemma 4 / DeepSeek-R1), inter-token generation latency (TPOT), and a privacy-preserving 16-character SHA-256 prompt content hash (`ComputeContentHash`). The content hash correlates prefix cache hit rates, prompt duplication, and client context thrashing without storing or logging raw sensitive prompt text (`[localmgr-zib]`).
+- **Telemetry-Driven Parameter Advisor:** New `ParameterAdvisor` engine analyzes historical SQLite telemetry records to detect context window saturation (`promptTokens / activeContext > 0.8`), thermal inter-token latency spikes, and prefix cache opportunities. Surfacing actionable tuning recommendations in `OpsDashboardView` (e.g. suggesting context length expansion when agent clients like OpenCode/Cursor thrash or compact history) (`[localmgr-1fe]`, `[localmgr-9y5]`).
+
+### Fixed
+- **macOS HIG, Window Reopening & Accessibility:** Added `.menuBarExtraStyle(.window)` to `MenuBarExtra`, switched the main scene to `Window("LocalMgr", id: "main")` with `openWindow` in `MenuBarView` so closing via `Cmd+W` can always be reopened, deduplicated `.keyboardShortcut` bindings between `CommandMenu` and views, added `Ops Dashboard` (`Cmd+Shift+O`) to `CommandMenu`, added `.accessibilityLabel` annotations and keyboard-accessible active-runner button, added an `NSOpenPanel` folder picker in `SettingsView`, added a destructive confirmation dialog for `Clear History`, and fixed `MenuBarView`'s Quit action to respect `terminateRunnersOnQuit`.
+- **Quick-Bounce Launch & SwiftUI Render Budget:** Moved `ModelCatalogService.refreshCatalog()` off `@MainActor` into `Task.detached`, removed the redundant synchronous `EngineReadinessService.init()` double scan, cached `AppIcon` `NSImage` instead of reading from disk in `body`, removed 6 unused `@EnvironmentObject` subscriptions from `MainSplitView`, replaced per-render `ByteCountFormatter`/`RelativeDateTimeFormatter` allocations, removed `createDirectory` from `AppSettings.resolvedDownloadURL`, and deduplicated `@Published` mutations in `BackendRunnerManager.syncState`.
+
 ## [0.10.4] - 2026-10-20
 
 _Patch release (Build 24) completing Gemma 4 MLX/GGUF support, symlinked vault traversal, direct-to-engine MLX model-path resolution, and gateway/subprocess hardening._
@@ -260,7 +274,8 @@ _Initial alpha release (Build 1)._
 - **Process Crash Recovery:** attach process `terminationHandler` to catch startup failures and preserve live terminal output (`lastRunModelID`) pinned on screen indefinitely after termination.
 - **Astral `uv` Tool Resolution:** probe `~/.local/bin/`, `~/.cargo/bin/`, and `~/.local/share/uv/tools/` for engine binaries and recognize `litert-benchmark` as an alias for LiteRT execution.
 
-[Unreleased]: https://github.com/ghchinoy/localmgr/compare/v0.10.4...HEAD
+[Unreleased]: https://github.com/ghchinoy/localmgr/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/ghchinoy/localmgr/compare/v0.10.4...v0.11.0
 [0.10.4]: https://github.com/ghchinoy/localmgr/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/ghchinoy/localmgr/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/ghchinoy/localmgr/compare/v0.10.1...v0.10.2

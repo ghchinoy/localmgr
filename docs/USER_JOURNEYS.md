@@ -80,16 +80,17 @@ An AI power user or developer who does not yet have model weights locally on the
 ## CUJ-5: Enterprise Ops Telemetry Dashboard & Persistent History
 
 ### User Persona & Primary Goal
-An AI engineering lead or Ops persona managing local Mac workstations or shared inference racks, wanting to inspect persistent historical metrics (`history.jsonl`), monitor lifetime token generation speeds and KV cache hit rates, evaluate models via an automated benchmark harness, and scrape standard Prometheus endpoints.
+An AI engineering lead or Ops persona managing local Mac workstations or shared inference racks, wanting to inspect persistent historical metrics (`telemetry.sqlite`), monitor lifetime token generation speeds and KV cache hit rates, evaluate models via an automated benchmark harness, and scrape standard Prometheus endpoints.
 
 ### Journey Breakdown & Issue Tracking Mapping
 
 | Step | User Action / Expectation | Architectural Component | Mapped `bd` Issue ID | Current Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Persistent Metrics Recording** | Proxy stream completions log exact tokens, TTFT, TPS, KV hits, and thermal states continuously to disk without dropping UI frames. | `TelemetryStore`<br>(Append-only JSONL) | `localmgr-uej`<br>`localmgr-khk.3` | ● Completed / Closed |
+| **1. Persistent Metrics & SQLite Database** | Proxy stream completions log exact tokens, TTFT, TPS, KV hits, reasoning tokens, and thermal states to `telemetry.sqlite` (WAL mode) with SHA-256 prompt hashing for privacy-preserving deduplication and cache hit correlation. | `TelemetryStore`<br>+ `SQLiteTelemetryEngine` | `localmgr-uej`<br>`localmgr-qrb`<br>`localmgr-zib` | ● Completed / Closed |
 | **2. Standardized Prometheus Scrape** | External Prometheus or Grafana scraper queries `GET /metrics` and `/v1/stats` for exact Envoy-compatible telemetry counters. | `LocalAPIGateway`<br>(`/metrics`, `/v1/stats`) | `localmgr-khk.6`<br>`localmgr-khk.1` | ● Completed / Closed |
 | **3. Interactive Monitoring Dashboard** | User opens Ops Dashboard (`Cmd+Shift+O`) to view lifetime KPI cards, thermal health, and multi-column comparative model rankings. | `OpsDashboardView`<br>+ `SidebarView` | `localmgr-uej`<br>`localmgr-khk.2` | ● Completed / Closed |
 | **4. Automated Matrix Benchmarking** | User clicks "Run Benchmark Matrix" in dashboard to evaluate active runner on a standardized prompt, recording baseline scores to history. | `OpsDashboardView`<br>(Matrix Harness) | `localmgr-khk.4` | ● Completed / Closed |
+| **5. Telemetry-Driven Parameter Advisor** | User receives proactive context-expansion or thread-tuning recommendations in Ops Dashboard (`OpsDashboardView`) based on query utilization history. | `ParameterAdvisor`<br>(Analytics Engine) | `localmgr-1fe`<br>`localmgr-9y5` | ● Completed / Closed |
 
 ---
 

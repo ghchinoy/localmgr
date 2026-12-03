@@ -2,13 +2,13 @@ import SwiftUI
 
 struct MainSplitView: View {
     @EnvironmentObject var catalog: ModelCatalogService
-    @EnvironmentObject var runner: BackendRunnerManager
-    @EnvironmentObject var monitor: SystemMonitorService
-    @EnvironmentObject var readiness: EngineReadinessService
-    @EnvironmentObject var gateway: LocalAPIGateway
     @EnvironmentObject var downloader: HubDownloaderService
-    @EnvironmentObject var hfClient: HuggingFaceAPIClient
-    @EnvironmentObject var telemetryStore: TelemetryStore
+
+    private static let appIconImage: NSImage? = {
+        let imgPath = Bundle.main.path(forResource: "AppIcon", ofType: "png")
+            ?? Bundle.main.bundlePath.appending("/Contents/Resources/AppIcon.png")
+        return NSImage(contentsOfFile: imgPath)
+    }()
 
     @State private var showHubSheet: Bool = false
     @State private var showOpsDashboard: Bool = false
@@ -24,8 +24,7 @@ struct MainSplitView: View {
                 ModelInspectorView(model: selected)
             } else {
                 VStack(spacing: 20) {
-                    let imgPath = Bundle.main.path(forResource: "AppIcon", ofType: "png") ?? Bundle.main.bundlePath.appending("/Contents/Resources/AppIcon.png")
-                    if let nsImg = NSImage(contentsOfFile: imgPath) {
+                    if let nsImg = Self.appIconImage {
                         Image(nsImage: nsImg)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
@@ -71,19 +70,16 @@ struct MainSplitView: View {
                         Label("Ops Dashboard", systemImage: "chart.bar.doc.horizontal")
                     }
                     .help("Enterprise Ops Telemetry Dashboard (Cmd+Shift+O)")
-                    .keyboardShortcut("o", modifiers: [.command, .shift])
 
                     Button(action: { showHubSheet = true }) {
                         Label("Hub Discovery", systemImage: "globe")
                     }
                     .help("Discover and download models from Hugging Face Hub (Cmd+Shift+H)")
-                    .keyboardShortcut("h", modifiers: [.command, .shift])
 
                     Button(action: { showDiagnostics = true }) {
                         Label("Diagnostics", systemImage: "stethoscope")
                     }
                     .help("View application diagnostic logs (Cmd+Shift+L)")
-                    .keyboardShortcut("l", modifiers: [.command, .shift])
                 }
             }
         }

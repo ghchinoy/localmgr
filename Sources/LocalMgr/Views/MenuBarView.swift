@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MenuBarView: View {
+    @Environment(\.openWindow) private var openWindow
     @EnvironmentObject var catalog: ModelCatalogService
     @EnvironmentObject var runner: BackendRunnerManager
     @EnvironmentObject var monitor: SystemMonitorService
@@ -53,6 +54,8 @@ struct MenuBarView: View {
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .help("Dismiss error")
+                    .accessibilityLabel("Dismiss download error")
                 }
             }
 
@@ -77,14 +80,10 @@ struct MenuBarView: View {
 
             Button("Open Main Window") {
                 NSApp.activate(ignoringOtherApps: true)
-                for window in NSApp.windows where window.canBecomeMain {
-                    window.makeKeyAndOrderFront(nil)
-                    break
-                }
+                openWindow(id: "main")
             }
 
             Button("Quit LocalMgr") {
-                runner.stopCurrent()
                 NSApplication.shared.terminate(nil)
             }
         }

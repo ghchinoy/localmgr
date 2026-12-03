@@ -38,7 +38,8 @@ class EngineReadinessService: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
 
     init() {
-        refreshReadiness()
+        // Readiness probing is triggered once from configure(settings:upstreamService:)
+        // to avoid redundant synchronous filesystem scans before frame 1.
     }
 
     /// Injects `AppSettings` so `refreshReadiness()` can skip engines the

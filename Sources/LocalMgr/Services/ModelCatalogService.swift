@@ -118,6 +118,7 @@ class ModelCatalogService: ObservableObject {
         }
 
         _ = url.startAccessingSecurityScopedResource()
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         folders.append(url)
         refreshCatalog()
     }
@@ -148,8 +149,18 @@ class ModelCatalogService: ObservableObject {
         }
     }
 
+    private var refreshTask: Task<Void, Never>?
+
     func refreshCatalog() {
-        self.models = Self.scanFolders(folders)
+        refreshTask?.cancel()
+        let foldersSnapshot = folders
+        refreshTask = Task {
+            let scanned = await Task.detached(priority: .userInitiated) {
+                Self.scanFolders(foldersSnapshot)
+            }.value
+            guard !Task.isCancelled else { return }
+            self.models = scanned
+        }
     }
 
     struct MLXConfigMetadata: Equatable {
@@ -394,14 +405,17 @@ class ModelCatalogService: ObservableObject {
         return total
     }
 
+    private static let relativeDateFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        return formatter
+    }()
+
     func lastUsedDescription(for model: ModelItem) -> String? {
         let lastUsed = UserDefaults.standard.dictionary(forKey: "LocalMgrModelLastUsedDates") as? [String: Double] ?? [:]
         guard let time = lastUsed[model.fileURL.path] else { return nil }
         let date = Date(timeIntervalSince1970: time)
-        
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
-        return formatter.localizedString(for: date, relativeTo: Date())
+        return Self.relativeDateFormatter.localizedString(for: date, relativeTo: Date())
     }
 
     func usageCount(for model: ModelItem) -> Int {

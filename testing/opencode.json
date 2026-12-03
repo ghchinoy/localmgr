@@ -1,0 +1,80 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "localmgr": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LocalMgr (local)",
+      "options": {
+        "baseURL": "http://127.0.0.1:4891/v1"
+      },
+      "models": {
+        "gemma-4-E2B-it-Q4_K_M": {
+          "name": "gemma-4-E2B-it-Q4_K_M (LocalMgr)"
+        },
+        "google-gemma-4-E4B-it-qat-q4_0-unquantized": {
+          "name": "google-gemma-4-E4B-it-qat-q4_0-unquantized (LocalMgr)"
+        },
+        "gemma-4-E2B-it-qat-q4_0-unquantized": {
+          "name": "gemma-4-E2B-it-qat-q4_0-unquantized (LocalMgr)"
+        },
+        "mlx-gemma-4-e4b": {
+          "name": "mlx-gemma-4-e4b (LocalMgr)"
+        },
+        "gemma-4-E4B-it-Q4_K_M": {
+          "name": "gemma-4-E4B-it-Q4_K_M (LocalMgr)"
+        },
+        "gemma-4-12B-it-qat-q4_0": {
+          "name": "gemma-4-12B-it-qat-q4_0 (LocalMgr)"
+        },
+        "gemma-4-E2B-it-qat-q4_0": {
+          "name": "gemma-4-E2B-it-qat-q4_0 (LocalMgr)"
+        },
+        "gemma-4-E4B-it-qat-q4_0": {
+          "name": "gemma-4-E4B-it-qat-q4_0 (LocalMgr)"
+        },
+        "google-gemma-4-e4b": {
+          "name": "google-gemma-4-e4b (LocalMgr)"
+        },
+        "mlx-gemma-4-e2b": {
+          "name": "mlx-gemma-4-e2b (LocalMgr)"
+        },
+        "google-gemma-4-12B-it-qat-q4_0-unquantized": {
+          "name": "google-gemma-4-12B-it-qat-q4_0-unquantized (LocalMgr)"
+        },
+        "mlx-gemma-4-12b": {
+          "name": "mlx-gemma-4-12b (LocalMgr)"
+        },
+        "google-gemma-4-E2B-it-qat-q4_0-unquantized": {
+          "name": "google-gemma-4-E2B-it-qat-q4_0-unquantized (LocalMgr)"
+        },
+        "eldamo-gemma-12b-q4_0": {
+          "name": "eldamo-gemma-12b-q4_0 (LocalMgr)"
+        },
+        "eldamo-gemma-4b-q4_0": {
+          "name": "eldamo-gemma-4b-q4_0 (LocalMgr)"
+        },
+        "eldamo-gemma-q4_0": {
+          "name": "eldamo-gemma-q4_0 (LocalMgr)"
+        },
+        "mlx_mobile_4b": {
+          "name": "mlx_mobile_4b (LocalMgr)"
+        },
+        "mlx": {
+          "name": "mlx (LocalMgr)"
+        },
+        "mlx_mobile": {
+          "name": "mlx_mobile (LocalMgr)"
+        },
+        "eldamo-gemma-q4_k_m": {
+          "name": "eldamo-gemma-q4_k_m (LocalMgr)"
+        },
+        "North-Mini-Code-1.0-UD-Q4_K_M": {
+          "name": "North-Mini-Code-1.0-UD-Q4_K_M (LocalMgr)"
+        },
+        "mlx-4bit": {
+          "name": "mlx-4bit (LocalMgr)"
+        }
+      }
+    }
+  }
+}

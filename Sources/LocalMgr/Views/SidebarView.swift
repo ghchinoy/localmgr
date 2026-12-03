@@ -7,6 +7,12 @@ struct SidebarView: View {
     @EnvironmentObject var gateway: LocalAPIGateway
     @EnvironmentObject var downloader: HubDownloaderService
 
+    private static let appIconImage: NSImage? = {
+        let imgPath = Bundle.main.path(forResource: "AppIcon", ofType: "png")
+            ?? Bundle.main.bundlePath.appending("/Contents/Resources/AppIcon.png")
+        return NSImage(contentsOfFile: imgPath)
+    }()
+
     private var recentlyUsedModels: [ModelItem] {
         let lastUsed = UserDefaults.standard.dictionary(forKey: "LocalMgrModelLastUsedDates") as? [String: Double] ?? [:]
         let activeModels = catalog.models.filter { lastUsed[$0.fileURL.path] != nil }
@@ -71,8 +77,7 @@ struct SidebarView: View {
         List {
             Section {
                 HStack(spacing: 12) {
-                    let imgPath = Bundle.main.path(forResource: "AppIcon", ofType: "png") ?? Bundle.main.bundlePath.appending("/Contents/Resources/AppIcon.png")
-                    if let nsImg = NSImage(contentsOfFile: imgPath) {
+                    if let nsImg = Self.appIconImage {
                         Image(nsImage: nsImg)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
@@ -86,8 +91,8 @@ struct SidebarView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("LocalMgr")
                             .font(.headline.bold())
-                        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.10.4"
-                        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "24"
+                        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.11.0"
+                        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "25"
                         Text("v\(version) (\(build)) • macOS Apple Silicon")
                             .font(.caption2)
                             .foregroundColor(.secondary)
@@ -161,6 +166,8 @@ struct SidebarView: View {
                                     .foregroundColor(.secondary)
                             }
                             .buttonStyle(.plain)
+                            .help("Dismiss error")
+                            .accessibilityLabel("Dismiss download error")
                         }
                         .padding(.vertical, 2)
                     }
@@ -223,19 +230,19 @@ struct SidebarView: View {
             Section(header: Text("Active Runner")) {
                 if let active = runner.activeModel {
                     HStack {
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(runner.status == .running ? Color.green : Color.orange)
-                                .frame(width: 8, height: 8)
-                            Text(active.name)
-                                .font(.subheadline)
-                                .lineLimit(1)
-                            Spacer()
+                        Button(action: { catalog.selectedModel = active }) {
+                            HStack(spacing: 8) {
+                                Circle()
+                                    .fill(runner.status == .running ? Color.green : Color.orange)
+                                    .frame(width: 8, height: 8)
+                                Text(active.name)
+                                    .font(.subheadline)
+                                    .lineLimit(1)
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
                         }
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            catalog.selectedModel = active
-                        }
+                        .buttonStyle(.plain)
                         .help("Click to inspect active runner details & live logs")
 
                         Button(action: { runner.stopCurrent() }) {
@@ -244,6 +251,7 @@ struct SidebarView: View {
                         }
                         .buttonStyle(.plain)
                         .help("Stop active runner")
+                        .accessibilityLabel("Stop active runner")
                     }
                 } else {
                     Text("No runner active")
@@ -294,6 +302,7 @@ struct SidebarView: View {
                     Image(systemName: "arrow.clockwise")
                 }
                 .help("Refresh Vault Catalog & Component Status")
+                .accessibilityLabel("Refresh catalog and component status")
             }
         }
     }

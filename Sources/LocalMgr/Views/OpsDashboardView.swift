@@ -7,6 +7,7 @@ struct OpsDashboardView: View {
     @EnvironmentObject var catalog: ModelCatalogService
     @State private var isRunningBenchmark: Bool = false
     @State private var benchmarkStatus: String = ""
+    @State private var showClearHistoryConfirmation: Bool = false
 
     // Anti-flicker: hold last-good value state (localmgr-853.5).
     @State private var heldRequests: String = "0"
@@ -60,11 +61,23 @@ struct OpsDashboardView: View {
                     .tint(.blue)
                     .disabled(isRunningBenchmark || runner.status != .running)
 
-                    Button(action: { store.clearHistory() }) {
+                    Button(action: { showClearHistoryConfirmation = true }) {
                         Label("Clear History", systemImage: "trash")
                     }
                     .buttonStyle(.bordered)
                     .tint(.red)
+                    .confirmationDialog(
+                        "Clear all persistent telemetry history?",
+                        isPresented: $showClearHistoryConfirmation,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Clear History", role: .destructive) {
+                            store.clearHistory()
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("This permanently deletes all recorded inference telemetry from telemetry.sqlite.")
+                    }
 
                     Button(action: { dismiss() }) {
                         Label("Close", systemImage: "xmark.circle.fill")
@@ -107,13 +120,71 @@ struct OpsDashboardView: View {
                         .font(.subheadline.monospaced())
                         .foregroundColor(thermalColor(thermal))
                     Spacer()
-                    Text("Stored persistently in Application Support / Telemetry / history.jsonl")
+                    Text("Stored in Application Support / Telemetry / telemetry.sqlite")
                         .font(.caption2)
                         .foregroundColor(.secondary)
                 }
                 .padding()
                 .background(Color(NSColor.textBackgroundColor))
                 .cornerRadius(8)
+
+                // Parameter Advisor Recommendations Card
+                if !store.recommendations.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Label("Telemetry-Driven Parameter Advisor", systemImage: "lightbulb.fill")
+                                .font(.title3.bold())
+                                .foregroundColor(.orange)
+                            Spacer()
+                            Text("\(store.recommendations.count) Active Suggestion\(store.recommendations.count == 1 ? "" : "s")")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.orange.opacity(0.18))
+                                .cornerRadius(6)
+                        }
+
+                        ForEach(store.recommendations) { rec in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text("[\(rec.category.rawValue)] \(rec.modelName)")
+                                        .font(.caption.bold())
+                                        .foregroundColor(.secondary)
+                                    Spacer()
+                                    Text(rec.severity == .critical ? "CRITICAL" : rec.severity == .warning ? "WARNING" : "INFO")
+                                        .font(.caption2.bold())
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(rec.severity == .critical ? Color.red.opacity(0.2) : rec.severity == .warning ? Color.orange.opacity(0.2) : Color.blue.opacity(0.2))
+                                        .foregroundColor(rec.severity == .critical ? .red : rec.severity == .warning ? .orange : .blue)
+                                        .cornerRadius(4)
+                                }
+                                Text(rec.title)
+                                    .font(.headline)
+                                Text(rec.detail)
+                                    .font(.subheadline)
+                                    .foregroundColor(.secondary)
+                                HStack {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundColor(.green)
+                                    Text("Suggested Action: \(rec.suggestedAction)")
+                                        .font(.caption.bold())
+                                        .foregroundColor(.primary)
+                                }
+                                .padding(8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color(NSColor.controlBackgroundColor))
+                                .cornerRadius(6)
+                            }
+                            .padding()
+                            .background(Color(NSColor.textBackgroundColor))
+                            .cornerRadius(8)
+                        }
+                    }
+                    .padding()
+                    .background(Color.yellow.opacity(0.08))
+                    .cornerRadius(10)
+                }
 
                 // Models Summary Table
                 Text("Per-Model Accumulated Telemetry & Benchmarks")

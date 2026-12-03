@@ -51,15 +51,16 @@ class BackendRunnerManager: ObservableObject {
 
     private func syncState(_ newState: RunnerState) {
         self.state = newState
-        self.status = newState.status.legacyStatus
-        self.activeModel = newState.activeModel
-        self.lastRunModelID = newState.lastRunModelID
-        self.logOutput = newState.logOutput
-        self.totalRequestsServed = newState.totalRequestsServed
-        self.totalTokensProcessed = newState.totalTokensProcessed
-        self.lastTTFTMilliseconds = newState.lastTTFTMilliseconds
-        self.lastTokensPerSecond = newState.lastTokensPerSecond
-        self.sessionStartTime = newState.sessionStartTime
+        let newLegacyStatus = newState.status.legacyStatus
+        if self.status != newLegacyStatus { self.status = newLegacyStatus }
+        if self.activeModel != newState.activeModel { self.activeModel = newState.activeModel }
+        if self.lastRunModelID != newState.lastRunModelID { self.lastRunModelID = newState.lastRunModelID }
+        if self.logOutput != newState.logOutput { self.logOutput = newState.logOutput }
+        if self.totalRequestsServed != newState.totalRequestsServed { self.totalRequestsServed = newState.totalRequestsServed }
+        if self.totalTokensProcessed != newState.totalTokensProcessed { self.totalTokensProcessed = newState.totalTokensProcessed }
+        if self.lastTTFTMilliseconds != newState.lastTTFTMilliseconds { self.lastTTFTMilliseconds = newState.lastTTFTMilliseconds }
+        if self.lastTokensPerSecond != newState.lastTokensPerSecond { self.lastTokensPerSecond = newState.lastTokensPerSecond }
+        if self.sessionStartTime != newState.sessionStartTime { self.sessionStartTime = newState.sessionStartTime }
     }
 
     private var currentProcess: Process?

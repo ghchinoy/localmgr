@@ -44,24 +44,15 @@ struct MemoryPressureBreakdown {
     let totalRequiredBytes: Int64
 
     var formattedWeights: String {
-        let formatter = ByteCountFormatter()
-        formatter.allowedUnits = [.useGB, .useMB]
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: weightsRAMBytes)
+        weightsRAMBytes.formatted(.byteCount(style: .file))
     }
 
     var formattedKVCache: String {
-        let formatter = ByteCountFormatter()
-        formatter.allowedUnits = [.useGB, .useMB]
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: kvCacheRAMBytes)
+        kvCacheRAMBytes.formatted(.byteCount(style: .file))
     }
 
     var formattedTotal: String {
-        let formatter = ByteCountFormatter()
-        formatter.allowedUnits = [.useGB, .useMB]
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: totalRequiredBytes)
+        totalRequiredBytes.formatted(.byteCount(style: .file))
     }
 }
 
@@ -90,10 +81,7 @@ struct ModelItem: Identifiable, Hashable {
     var compatibilityRecommendedAction: String?
 
     var sizeFormatted: String {
-        let formatter = ByteCountFormatter()
-        formatter.allowedUnits = [.useGB, .useMB]
-        formatter.countStyle = .file
-        return formatter.string(fromByteCount: sizeBytes)
+        sizeBytes.formatted(.byteCount(style: .file))
     }
 
     /// The `"model"` field value that the backing engine subprocess expects

@@ -68,14 +68,17 @@ without the `rtk` prefix.
 
 ---
 
-## Verification
+## Verification & OpenCode Model Sync
 
 ```bash
 # Confirm the gateway and runner are up before starting
 curl -s http://127.0.0.1:4891/v1/stats | jq '{status: .runner_status, model: .active_model}'
 
-# List available models
-curl -s http://127.0.0.1:4891/v1/models | jq -r '.data[].id'
+# Sync all available gateway models into an OpenCode config:
+python3 testing/sync_opencode_models.py --disable-mcp
+
+# Or sync directly to your global ~/.config/opencode/opencode.jsonc:
+python3 testing/sync_opencode_models.py --global
 ```
 
 ---

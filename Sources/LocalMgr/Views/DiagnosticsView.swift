@@ -67,7 +67,7 @@ struct DiagnosticsView: View {
 
                 Spacer()
 
-                Button(action: { diagnostics.clear() }) {
+                Button(role: .destructive, action: { diagnostics.clear() }) {
                     Label("Clear", systemImage: "trash")
                 }
                 .buttonStyle(.bordered)
@@ -142,7 +142,7 @@ struct DiagnosticsView: View {
                 }
             }
         }
-        .frame(width: 760, height: 560)
+        .frame(minWidth: 640, idealWidth: 760, minHeight: 440, idealHeight: 560)
     }
 
     /// Structured health-check summary (engine binaries, HF CLI), rendered

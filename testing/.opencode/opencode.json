@@ -1,0 +1,32 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "askjibo-knowledge": {
+      "enabled": false
+    },
+    "headroom": {
+      "enabled": false
+    },
+    "serena": {
+      "enabled": false
+    },
+    "mcp-nanobanana-go": {
+      "enabled": false
+    },
+    "mcp-veo-go": {
+      "enabled": false
+    },
+    "mcp-gemini-go": {
+      "enabled": false
+    },
+    "mcp-lyria-go": {
+      "enabled": false
+    },
+    "mcp-avtool-go": {
+      "enabled": false
+    },
+    "stitch": {
+      "enabled": false
+    }
+  }
+}

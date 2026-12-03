@@ -206,12 +206,13 @@ struct HubDiscoveryView: View {
             HStack {
                 Text("Save to Vault:")
                     .font(.caption)
-                Picker("", selection: $targetDestinationURL) {
+                Picker("Save to Vault", selection: $targetDestinationURL) {
                     Text("Default Storage (\(appSettings.resolvedDownloadURL.lastPathComponent))").tag(appSettings.resolvedDownloadURL)
                     ForEach(catalog.folders, id: \.self) { folder in
                         Text(folder.path).tag(folder)
                     }
                 }
+                .labelsHidden()
                 .frame(width: 300)
 
                 Spacer()
@@ -228,7 +229,7 @@ struct HubDiscoveryView: View {
             .padding()
             .background(Color(NSColor.controlBackgroundColor))
         }
-        .frame(width: 880, height: 620)
+        .frame(minWidth: 720, idealWidth: 880, minHeight: 500, idealHeight: 620)
         .onAppear {
             isSearchFocused = true
             targetDestinationURL = appSettings.resolvedDownloadURL

@@ -96,8 +96,20 @@ struct SettingsView: View {
                 }
 
                 Section(header: Text("Model Storage & Downloads")) {
-                    TextField("Custom Download Directory Override", text: $settings.customDownloadPath, prompt: Text("Default: ~/Library/Application Support/LocalMgr/Models"))
-                        .textFieldStyle(.roundedBorder)
+                    HStack {
+                        TextField("Custom Download Directory Override", text: $settings.customDownloadPath, prompt: Text("Default: ~/Library/Application Support/LocalMgr/Models"))
+                            .textFieldStyle(.roundedBorder)
+                        Button("Choose...") {
+                            let panel = NSOpenPanel()
+                            panel.canChooseDirectories = true
+                            panel.canChooseFiles = false
+                            panel.allowsMultipleSelection = false
+                            panel.prompt = "Select Download Folder"
+                            if panel.runModal() == .OK, let url = panel.url {
+                                settings.customDownloadPath = url.path
+                            }
+                        }
+                    }
                     Text("Leave blank to use default Application Support folder. Downloaded files are automatically indexed into your vault.")
                         .font(.caption)
                         .foregroundColor(.secondary)
@@ -111,8 +123,8 @@ struct SettingsView: View {
                     Toggle("Terminate active engines when LocalMgr quits", isOn: $settings.terminateRunnersOnQuit)
                 }
                 Section(header: Text("About LocalMgr")) {
-                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.0"
-                    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "3"
+                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.11.0"
+                    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "25"
                     LabeledContent("Application Version", value: "v\(version) (Build \(build))")
                     LabeledContent("Engine Storage", value: "Application Support / Engines")
                 }
@@ -122,7 +134,7 @@ struct SettingsView: View {
                 Label("Gateway & Memory", systemImage: "network")
             }
         }
-        .frame(width: 520, height: 380)
+        .frame(minWidth: 520, idealWidth: 560, minHeight: 460)
         .padding()
     }
 }
