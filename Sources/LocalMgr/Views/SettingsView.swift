@@ -8,7 +8,7 @@ struct SettingsView: View {
     private let coreEngines: [EngineType] = [.llamaCpp, .mlx, .liteRT]
     /// Engines shown second, under an "Experimental" sub-header, with a
     /// per-engine caption explaining why they ship off by default.
-    private let experimentalEngines: [EngineType] = [.kokoro, .gemmaCpp]
+    private let experimentalEngines: [EngineType] = [.kokoro, .gemmaCpp, .turboFieldfare]
 
     private func experimentalCaption(for engine: EngineType) -> String {
         switch engine {
@@ -16,6 +16,12 @@ struct SettingsView: View {
             return "Off by default: Kokoro TTS audio/model scanning is not yet implemented in the model catalog."
         case .gemmaCpp:
             return "Off by default: LocalMgr is tracking upstream google/gemma.cpp support for Gemma 4+ architectures before enabling this engine by default (localmgr-e3b)."
+        case .turboFieldfare:
+            if AppSettings.isTurboFieldfareOSCompatible {
+                return "Off by default (macOS 26+ Metal 4): SSD-streaming MoE engine for .gturbo packs (drumih/turbo-fieldfare, Apache-2.0)."
+            } else {
+                return "Unavailable on this macOS version: TurboFieldfare requires macOS 26+ with Metal 4."
+            }
         default:
             return ""
         }
@@ -65,6 +71,7 @@ struct SettingsView: View {
                     ForEach(experimentalEngines) { engine in
                         VStack(alignment: .leading, spacing: 2) {
                             Toggle(engine.rawValue, isOn: engineEnabledBinding(engine))
+                                .disabled(engine == .turboFieldfare && !AppSettings.isTurboFieldfareOSCompatible)
                             Text(experimentalCaption(for: engine))
                                 .font(.caption2)
                                 .foregroundColor(.secondary)
@@ -123,8 +130,8 @@ struct SettingsView: View {
                     Toggle("Terminate active engines when LocalMgr quits", isOn: $settings.terminateRunnersOnQuit)
                 }
                 Section(header: Text("About LocalMgr")) {
-                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.11.0"
-                    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "25"
+                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.12.0"
+                    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "26"
                     LabeledContent("Application Version", value: "v\(version) (Build \(build))")
                     LabeledContent("Engine Storage", value: "Application Support / Engines")
                 }

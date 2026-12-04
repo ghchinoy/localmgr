@@ -213,4 +213,71 @@ enum HardwareAutoTuner {
         guard result == 0 else { return nil }
         return Int(value)
     }
+
+    // MARK: - TurboFieldfare (.gturbo) Auto-Tuning (localmgr-xoj.2)
+
+    /// Discrete `--max-context` tiers accepted by `TurboFieldfareServer`.
+    static let validTurboFieldfareContextTiers: [Int] = [
+        4096, 8192, 16384, 32768, 65536, 98304, 131072, 196608, 262144
+    ]
+
+    /// Snaps an arbitrary context length down to the nearest discrete tier
+    /// supported by `TurboFieldfareServer --max-context` (minimum 4096).
+    static func snapTurboFieldfareContext(_ requested: Int) -> Int {
+        let clamped = max(4096, requested)
+        return validTurboFieldfareContextTiers.last(where: { $0 <= clamped }) ?? 4096
+    }
+
+    /// Recommended `--expert-cache-slots` for the host's physical memory and
+    /// probed server capabilities (`16` on 8-16 GB Macs; `128` on 24-32 GB+
+    /// Macs when supported by the binary, else stock `32`).
+    static func recommendedTurboFieldfareSlots(
+        physicalMemoryBytes: Int64,
+        capabilities: TurboFieldfareCapabilities = .stockDefault
+    ) -> Int {
+        let totalGB = Double(physicalMemoryBytes) / 1_073_741_824.0
+        if totalGB >= 22.0 {
+            return capabilities.supports128Slots ? 128 : 32
+        }
+        return 16
+    }
+
+    /// Builds hardware-tuned CLI flags for `TurboFieldfareServer`:
+    /// - 8-16 GB Macs: `--expert-cache-slots 16` (~2.1 GiB phys_footprint, 0 swaps);
+    ///   `--early-expert-read router` on M1/M2/M3-class Macs (+12-14% decode) and
+    ///   `off` on M4/M5-class Macs (where prefetch regresses decode by 4-12%).
+    /// - 24-32 GB+ Macs: `--expert-cache-slots 128` (fork) or `32` (stock) +
+    ///   `--prefill-chunk-tokens 256` when supported.
+    static func turboFieldfareFlags(
+        physicalMemoryBytes: Int64,
+        chipTier: ChipTier,
+        requestedContext: Int,
+        capabilities: TurboFieldfareCapabilities
+    ) -> [String] {
+        var flags: [String] = []
+        let totalGB = Double(physicalMemoryBytes) / 1_073_741_824.0
+        let slots = recommendedTurboFieldfareSlots(
+            physicalMemoryBytes: physicalMemoryBytes,
+            capabilities: capabilities
+        )
+        let contextTier = snapTurboFieldfareContext(requestedContext)
+
+        flags += ["--max-context", "\(contextTier)"]
+        flags += ["--expert-cache-slots", "\(slots)"]
+
+        if totalGB >= 22.0 {
+            if capabilities.supportsPrefillChunkTokens {
+                flags += ["--prefill-chunk-tokens", "256"]
+            }
+        } else if capabilities.supportsEarlyExpertRead {
+            switch chipTier {
+            case .m1, .m2, .m3:
+                flags += ["--early-expert-read", "router"]
+            case .m4, .m5, .unknown:
+                flags += ["--early-expert-read", "off"]
+            }
+        }
+
+        return flags
+    }
 }

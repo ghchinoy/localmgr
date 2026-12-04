@@ -91,8 +91,8 @@ struct SidebarView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("LocalMgr")
                             .font(.headline.bold())
-                        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.11.0"
-                        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "25"
+                        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.12.0"
+                        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "26"
                         Text("v\(version) (\(build)) • macOS Apple Silicon")
                             .font(.caption2)
                             .foregroundColor(.secondary)

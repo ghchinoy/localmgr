@@ -22,6 +22,11 @@ class SystemMonitorService: ObservableObject {
     @Published var usedRAMBytes: Int64 = 0
     @Published var freeRAMBytes: Int64 = 0
     @Published var memoryFitScore: MemoryFitScore = .excellent
+    @Published var activeEngineFootprintBytes: UInt64 = 0
+    @Published var activeEngineDiskReadBytes: UInt64 = 0
+    @Published var hostSwapoutsDelta: UInt64 = 0
+
+    private var lastSwapoutsCount: UInt64?
 
     private var timer: Timer?
     private var pressureSource: DispatchSourceMemoryPressure?
@@ -113,11 +118,42 @@ class SystemMonitorService: ObservableObject {
             
             self.usedRAMBytes = active + wire + compressed
             self.freeRAMBytes = max(0, totalRAMBytes - usedRAMBytes)
+
+            let currentSwapouts = stats.swapouts
+            if let previous = lastSwapoutsCount {
+                self.hostSwapoutsDelta = currentSwapouts >= previous ? (currentSwapouts - previous) : 0
+            }
+            lastSwapoutsCount = currentSwapouts
+        }
+
+        if let pid = runnerManager?.activeProcessPID,
+           let usage = Self.processFootprint(pid: pid) {
+            self.activeEngineFootprintBytes = usage.physFootprintBytes
+            self.activeEngineDiskReadBytes = usage.diskReadBytes
+        } else if activeEngineFootprintBytes != 0 || activeEngineDiskReadBytes != 0 {
+            self.activeEngineFootprintBytes = 0
+            self.activeEngineDiskReadBytes = 0
         }
     }
 
+    /// Queries Darwin `proc_pid_rusage` (`RUSAGE_INFO_V4`) for exact kernel
+    /// `phys_footprint` (which includes Metal/GPU & wired/compressed memory that
+    /// POSIX RSS undercounts) and cumulative SSD read bytes (`localmgr-xoj.2`).
+    nonisolated static func processFootprint(pid: Int32) -> (physFootprintBytes: UInt64, diskReadBytes: UInt64)? {
+        guard pid > 0 else { return nil }
+        var rusage = rusage_info_v4()
+        let result = withUnsafeMutablePointer(to: &rusage) { ptr in
+            ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { rebound in
+                proc_pid_rusage(pid, RUSAGE_INFO_V4, rebound)
+            }
+        }
+        guard result == 0 else { return nil }
+        return (rusage.ri_phys_footprint, rusage.ri_diskio_bytesread)
+    }
+
     func calculateFitScore(for model: ModelItem, contextLength: Int = 8192) -> MemoryFitScore {
-        let breakdown = model.memoryPressure(forContextLength: contextLength)
+        let slots = HardwareAutoTuner.recommendedTurboFieldfareSlots(physicalMemoryBytes: totalRAMBytes)
+        let breakdown = model.memoryPressure(forContextLength: contextLength, expertCacheSlots: slots)
         let estimatedRequired = breakdown.totalRequiredBytes
         
         if estimatedRequired < freeRAMBytes {

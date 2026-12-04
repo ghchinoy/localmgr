@@ -165,6 +165,7 @@ class HuggingFaceAPIClient: ObservableObject {
         case .gguf: urlString += "&filter=gguf"
         case .mlx: urlString += "&filter=mlx"
         case .liteRT: urlString += "&filter=tflite"
+        case .gturbo: urlString += "&filter=gturbo"
         case .audio: urlString += "&filter=text-to-speech"
         case .all: break
         }

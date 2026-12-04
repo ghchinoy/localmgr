@@ -78,7 +78,15 @@ class BackendRunnerManager: ObservableObject {
     private var pipeDrain: SubprocessPipeDrain?
     private weak var appSettings: AppSettings?
     private weak var catalogService: ModelCatalogService?
+    private weak var readinessService: EngineReadinessService?
     private var lastActivityDate: Date = Date()
+
+    /// PID of the currently running local-managed engine subprocess, if any.
+    /// Used by `SystemMonitorService` to poll Darwin `proc_pid_rusage` (`phys_footprint`).
+    var activeProcessPID: Int32? {
+        guard let proc = currentProcess, proc.isRunning else { return nil }
+        return proc.processIdentifier
+    }
     private var idleTimer: Timer?
 
     /// Number of gateway requests (`/v1/chat/completions`, streaming or
@@ -116,9 +124,10 @@ class BackendRunnerManager: ObservableObject {
         }
     }
 
-    func configure(settings: AppSettings, catalog: ModelCatalogService) {
+    func configure(settings: AppSettings, catalog: ModelCatalogService, readiness: EngineReadinessService? = nil) {
         self.appSettings = settings
         self.catalogService = catalog
+        self.readinessService = readiness
     }
 
     /// Marks a moment of gateway activity for `checkIdleTimeout`'s
@@ -392,6 +401,33 @@ class BackendRunnerManager: ObservableObject {
             }
             
             args = ["serve", "--port", "\(port)", "--host", "127.0.0.1"]
+        case .turboFieldfare:
+            let capabilities = readinessService?.turboFieldfareCapabilities ?? .stockDefault
+            var tfArgs: [String] = [
+                "--model", model.fileURL.path,
+                "--port", "\(port)"
+            ]
+            if capabilities.supportsModelID {
+                tfArgs += ["--model-id", model.engineModelIdentifier]
+            }
+            if let visionURL = model.turboFieldfareMetadata?.visionPackURL {
+                tfArgs += ["--vision-pack", visionURL.path]
+            }
+            if appSettings?.enableHardwareAutoTuning ?? true {
+                let physMem = Int64(ProcessInfo.processInfo.physicalMemory)
+                let profile = HardwareAutoTuner.detectProfile(physicalMemoryBytes: physMem)
+                let requestedCtx = appSettings?.defaultContextLength ?? 16384
+                let tuned = HardwareAutoTuner.turboFieldfareFlags(
+                    physicalMemoryBytes: physMem,
+                    chipTier: profile.chipTier,
+                    requestedContext: requestedCtx,
+                    capabilities: capabilities
+                )
+                tfArgs += tuned
+                self.syncState(self.state.appendLog("[Hardware Auto-Tuner]: TurboFieldfare (\(profile.rawModel), \(profile.chipTier.rawValue)) flags: \(tuned.joined(separator: " "))\n"))
+                AppLog.info("Auto-tuned \(model.name) for \(profile.rawModel) (TurboFieldfare)", category: .runner)
+            }
+            args = tfArgs
         }
 
         process.arguments = args

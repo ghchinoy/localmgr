@@ -33,10 +33,17 @@ class AppSettings: ObservableObject {
     @AppStorage("engineEnabled.liteRT") var engineEnabledLiteRT: Bool = true
     @AppStorage("engineEnabled.kokoro") var engineEnabledKokoro: Bool = false
     @AppStorage("engineEnabled.gemmaCpp") var engineEnabledGemmaCpp: Bool = false
+    @AppStorage("engineEnabled.turboFieldfare") var engineEnabledTurboFieldfare: Bool = false
+
+    /// TurboFieldfare requires macOS 26+ (Metal 4 / Swift 6.2+). LocalMgr itself
+    /// targets macOS 14.0+, so discovery and launch are gated at runtime.
+    nonisolated static var isTurboFieldfareOSCompatible: Bool {
+        ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
+    }
 
     /// Whether the given engine is currently enabled. Callers (Settings UI,
     /// `EngineReadinessService`, `BackendRunnerManager`) should always go
-    /// through this helper rather than switching over the 5 stored
+    /// through this helper rather than switching over the stored
     /// properties themselves.
     func isEngineEnabled(_ engine: EngineType) -> Bool {
         switch engine {
@@ -45,12 +52,13 @@ class AppSettings: ObservableObject {
         case .liteRT: return engineEnabledLiteRT
         case .kokoro: return engineEnabledKokoro
         case .gemmaCpp: return engineEnabledGemmaCpp
+        case .turboFieldfare: return Self.isTurboFieldfareOSCompatible && engineEnabledTurboFieldfare
         }
     }
 
     /// Sets the enabled state for the given engine. Paired with
     /// `isEngineEnabled(_:)` so the Settings UI can bind a generic
-    /// `Toggle` per `EngineType.allCases` without a 5-way switch of its own.
+    /// `Toggle` per `EngineType.allCases` without a switch of its own.
     func setEngineEnabled(_ engine: EngineType, _ value: Bool) {
         switch engine {
         case .llamaCpp: engineEnabledLlamaCpp = value
@@ -58,6 +66,7 @@ class AppSettings: ObservableObject {
         case .liteRT: engineEnabledLiteRT = value
         case .kokoro: engineEnabledKokoro = value
         case .gemmaCpp: engineEnabledGemmaCpp = value
+        case .turboFieldfare: engineEnabledTurboFieldfare = value
         }
     }
 

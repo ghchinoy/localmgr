@@ -196,4 +196,34 @@ ai_gateway_llm_upstream_health_status{backend="localmgr",engine="llamaCpp"} 1.0
 # TYPE ai_gateway_llm_token_usage_total counter
 ai_gateway_llm_token_usage_total{model="gemma-4-E2B-it-Q4_K_M",backend="localmgr"} 1480
 ```
-All historical events persist across application restarts in **`~/Library/Application Support/LocalMgr/Telemetry/history.jsonl`**.
+All historical events persist across application restarts in **`~/Library/Application Support/LocalMgr/Telemetry/telemetry.sqlite`** (SQLite WAL mode, automatically migrated from legacy `history.jsonl`).
+
+---
+
+## Experimental TurboFieldfare (`.gturbo`, macOS 26+)
+
+**TurboFieldfare** is an experimental, off-by-default Swift + Metal 4 SSD-streaming engine that runs 26B-class MoE models (such as Gemma 4 26B-A4B, ~13.3 GiB on disk) in **~2.1 GiB `phys_footprint`** with zero swaps on 8–16 GB Apple Silicon Macs, and cuts RAM usage roughly in half on 24–32 GB Macs compared to `mmap`-based runners.
+
+### Attribution
+- Upstream engine: **[drumih/turbo-fieldfare](https://github.com/drumih/turbo-fieldfare)** (licensed under the **Apache License 2.0**).
+- Optional DiffusionGemma `.gturbo` fork: **[ghchinoy/turbo-fieldfare](https://github.com/ghchinoy/turbo-fieldfare)** (Apache License 2.0).
+
+### Binary Placement & Enabling
+1. Requires **macOS 26+ (Metal 4 / Swift 6.2+)** at runtime. On macOS 14–25, the toggle is automatically disabled.
+2. Build or obtain `TurboFieldfareServer` and `TurboFieldfareRepack` and place (or symlink) them on your `$PATH` or in:
+   ```text
+   ~/Library/Application Support/LocalMgr/Engines/TurboFieldfareServer
+   ~/Library/Application Support/LocalMgr/Engines/TurboFieldfareRepack
+   ```
+3. Open **Preferences** (`Cmd+,`) → **Hardware & Engines** → **Experimental / Off by Default**, and enable **TurboFieldfare**.
+
+### Downloading & Verifying `.gturbo` Packs
+- **Prevent >5 GB Hugging Face CLI xorb URL expiry on macOS:** When downloading large `.gturbo` packs via `hf` / `huggingface-cli` in Terminal, disable `hf-xet` so signed xorb URLs do not expire mid-transfer:
+  ```bash
+  HF_HUB_DISABLE_XET=1 huggingface-cli download <org>/<repo> --local-dir ~/models/<name>.gturbo
+  ```
+- **Verify pack integrity (37-file SHA-256):** Before launching, validate every shard in your `.gturbo` directory with `TurboFieldfareRepack`:
+  ```bash
+  TurboFieldfareRepack --verify-install ~/models/<name>.gturbo
+  ```
+- **Companion Vision Packs:** Place an optional `<name>.vision.gturbo` directory alongside `<name>.gturbo` in your attached vault. LocalMgr automatically pairs it onto the parent model (`--vision-pack`) without listing it as a separate runnable model.

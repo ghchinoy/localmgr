@@ -43,7 +43,7 @@ enum EmpiricalTuner {
         switch engine {
         case .llamaCpp, .mlx:
             return true
-        case .kokoro, .gemmaCpp, .liteRT:
+        case .kokoro, .gemmaCpp, .liteRT, .turboFieldfare:
             return false
         }
     }
@@ -118,7 +118,7 @@ enum EmpiricalTuner {
                 contextLength: contextLength
             )]
 
-        case .kokoro, .gemmaCpp, .liteRT:
+        case .kokoro, .gemmaCpp, .liteRT, .turboFieldfare:
             return []
         }
     }
@@ -142,7 +142,7 @@ enum EmpiricalTuner {
             return args
         case .mlx:
             return ["--model", modelPath, "--port", "\(port)"]
-        case .kokoro, .gemmaCpp, .liteRT:
+        case .kokoro, .gemmaCpp, .liteRT, .turboFieldfare:
             return []
         }
     }

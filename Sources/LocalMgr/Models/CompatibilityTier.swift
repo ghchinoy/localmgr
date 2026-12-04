@@ -175,4 +175,35 @@ enum ModelCompatibilityClassifier {
             nil
         )
     }
+
+    /// Classifies a scanned TurboFieldfare `.gturbo` model directory using its
+    /// parsed `manifest.json` (`GTurboManifestV1`, `localmgr-xoj.1`).
+    static func classifyTurboFieldfare(
+        magicValid: Bool,
+        modelID: String?,
+        numLayers: Int,
+        expertsPerLayer: Int,
+        expertStrideBytes: Int64
+    ) -> (tier: CompatibilityTier, message: String, recommendedAction: String?) {
+        guard magicValid else {
+            return (
+                .unparseable,
+                "This .gturbo directory's manifest.json is missing or does not declare magic == \"GTURBO\".",
+                "Verify the pack with `TurboFieldfareRepack --verify-install` or re-download with `HF_HUB_DISABLE_XET=1`."
+            )
+        }
+        guard numLayers > 0, expertsPerLayer > 0, expertStrideBytes > 0 else {
+            return (
+                .unrecognizedArchitecture,
+                "Valid GTURBO manifest, but layer/expert dimensions are missing or zero.",
+                "Verify the pack with `TurboFieldfareRepack --verify-install`."
+            )
+        }
+        let label = (modelID?.isEmpty == false) ? modelID! : "GTURBO MoE"
+        return (
+            .verified,
+            "TurboFieldfare GTURBO pack '\(label)' (\(numLayers) layers, \(expertsPerLayer) experts/layer) verified for SSD-streaming Metal 4 execution.",
+            nil
+        )
+    }
 }

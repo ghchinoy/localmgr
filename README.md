@@ -53,13 +53,15 @@ uv tool install ai-edge-litert
 
 ---
 
-## Enabling Experimental Engines (Kokoro TTS / gemma.cpp)
+## Enabling Experimental Engines (Kokoro TTS / gemma.cpp / TurboFieldfare)
 
-Kokoro TTS and `gemma.cpp` ship as **disabled-by-default, experimental engines** — unlike llama.cpp/MLX/LiteRT, they are not yet fully integrated into the model catalog scanner (Kokoro) or upstream-limited to older Gemma architectures (`gemma.cpp`; see [`ARCHITECTURE_PLAN.md`](docs/ARCHITECTURE_PLAN.md#future-roadmap-gemma-4-gemmacpp-tracking) for the tracked upstream status). Enabling one of these engines does not, by itself, add model-scanning support for it — it primarily controls whether the engine shows up in readiness/diagnostics checks and whether LocalMgr will attempt to launch it.
+Kokoro TTS, `gemma.cpp`, and **TurboFieldfare** (`TurboFieldfareServer`, Apache-2.0) ship as **disabled-by-default, experimental engines**:
+- **TurboFieldfare (macOS 26+ / Metal 4)**: SSD-streaming MoE engine from [`drumih/turbo-fieldfare`](https://github.com/drumih/turbo-fieldfare) (Apache-2.0; plus [`ghchinoy/turbo-fieldfare`](https://github.com/ghchinoy/turbo-fieldfare) for DiffusionGemma `.gturbo` packs) that runs 26B-class MoE models (e.g. Gemma 4 26B-A4B) in ~2.1 GiB `phys_footprint` on 8–16 GB Apple Silicon Macs. Requires macOS 26+ at runtime (toggle is automatically gated on macOS 14–25). Place `TurboFieldfareServer` and `TurboFieldfareRepack` on `$PATH` or in `~/Library/Application Support/LocalMgr/Engines/`. See [User Guide → Experimental TurboFieldfare (`.gturbo`)](docs/USER_GUIDE.md#experimental-turbofieldfare-gturbo-macos-26) for download (`HF_HUB_DISABLE_XET=1`) and `TurboFieldfareRepack --verify-install` integrity verification guidance.
+- **Kokoro TTS / `gemma.cpp`**: Not yet integrated into catalog scanning (Kokoro) or upstream-limited to older Gemma architectures (`gemma.cpp`; see [`ARCHITECTURE_PLAN.md`](docs/ARCHITECTURE_PLAN.md#future-roadmap-gemma-4-gemmacpp-tracking)).
 
 To enable an experimental engine:
 1. Open **Preferences** (`Cmd+,`) → **Hardware & Engines** tab.
-2. Under **Execution Engines → Experimental / Off by Default**, toggle on Kokoro TTS and/or `gemma.cpp`.
+2. Under **Execution Engines → Experimental / Off by Default**, toggle on TurboFieldfare, Kokoro TTS, and/or `gemma.cpp`.
 3. The sidebar's **Component Readiness** list and the Diagnostics view (`Cmd+Shift+L`) will immediately reflect the change.
 
 If an engine is disabled, LocalMgr refuses to start any model assigned to it (surfacing a clear "Engine Disabled" message) rather than attempting a launch that isn't expected to be fully supported yet.

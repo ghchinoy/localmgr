@@ -75,10 +75,13 @@ By adopting key architectural patterns learned from open-source managers like Ja
 | **LiteRT (`litert-lm`)** | `.tflite` / `.task` | Google AI Edge LiteRT models | Metal backend execution | ✅ Yes |
 | **Kokoro RS / ONNX** | `.onnx` / Rust binary | High-fidelity, ultra-fast 82M Text-to-Speech (TTS) | Sample rate selection, voice pack management (`.bin` / `.pt`), instant streaming audio playback | 🧪 No — experimental (see below) |
 | **`gemma.cpp`** | `.sbs` / `.gguf` | Minimalist Google Gemma deployment | High-speed C++ CPU/SIMD execution (Supports Gemma 1 & 2; see Roadmap below) | 🧪 No — experimental (see below) |
+| **TurboFieldfare (`TurboFieldfareServer`)** | `.gturbo` (+ optional `.vision.gturbo`) | 26B-class MoE models on 8–32 GB Apple Silicon Macs (macOS 26+ / Metal 4) | SSD-streaming expert cache (`--expert-cache-slots`), `--prefill-chunk-tokens`, `--early-expert-read`, resident-RAM fit scoring | 🧪 No — experimental, macOS 26+ gated (`localmgr-xoj`) |
 
-### Experimental Engines: Kokoro TTS & `gemma.cpp` (Off by Default)
+### Experimental Engines: Kokoro TTS, `gemma.cpp` & TurboFieldfare (Off by Default)
 
-Both engines are fully wired into `BackendRunnerManager`'s launch-argument construction, but ship **disabled by default** via a per-engine `AppSettings.isEngineEnabled(_:)` toggle (Settings → Hardware & Engines → Execution Engines), for two independent reasons:
+These engines are wired into `BackendRunnerManager`'s launch-argument construction, but ship **disabled by default** via per-engine `AppSettings.isEngineEnabled(_:)` toggles (Settings → Hardware & Engines → Execution Engines):
+
+* **TurboFieldfare (`drumih/turbo-fieldfare`, Apache-2.0)**: Swift + Metal 4 SSD-streaming engine (`localmgr-xoj`). Requires **macOS 26+** at runtime (LocalMgr stays on `.macOS(.v14)` and gates discovery/launch via `AppSettings.isTurboFieldfareOSCompatible`). `ModelCatalogService` scans `*.gturbo` directories via `manifest.json` (`magic == "GTURBO"`), pairs sibling `*.vision.gturbo` packs without duplicating catalog entries, and computes resident-RAM Predictive Fit Scores (`resident_core + slots * expertStride * numLayers + FP16_KV`) instead of raw on-disk pack size. `SystemMonitorService` polls Darwin `proc_pid_rusage` (`RUSAGE_INFO_V4`) for exact per-process `phys_footprint` and SSD read bytes across all active engines.
 
 * **Kokoro TTS**: `ModelCatalogService`'s catalog scanner does not yet have a scan branch that classifies any file as a Kokoro model — enabling the toggle does not, by itself, make Kokoro models discoverable. Until catalog scanning is implemented, leaving it enabled by default only produced a permanently-red "Missing Engine" entry in the sidebar's Component Readiness list and Diagnostics Health Checks for users who never installed `kokoro-server` (see `localmgr-lvb`).
 * **`gemma.cpp`**: see the Future Roadmap subsection immediately below — upstream does not yet support Gemma 4+, so LocalMgr defaults to `llama-server`/`mlx_lm.server` for current Gemma weights.

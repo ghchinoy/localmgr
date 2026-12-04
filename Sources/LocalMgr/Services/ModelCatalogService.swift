@@ -9,6 +9,7 @@ class ModelCatalogService: ObservableObject {
         case gguf = "GGUF"
         case mlx = "MLX"
         case liteRT = "LiteRT"
+        case gturbo = "GTURBO"
         case audio = "Audio/TTS"
         var id: String { rawValue }
     }
@@ -40,6 +41,7 @@ class ModelCatalogService: ObservableObject {
         case .gguf: list = list.filter { $0.format == .gguf }
         case .mlx: list = list.filter { $0.format == .mlx }
         case .liteRT: list = list.filter { $0.format == .liteRT }
+        case .gturbo: list = list.filter { $0.format == .gturbo }
         case .audio: list = list.filter { $0.format == .onnx || $0.engineType == .kokoro }
         }
 
@@ -388,11 +390,131 @@ class ModelCatalogService: ObservableObject {
                         item.compatibilityRecommendedAction = compat.recommendedAction
                         scanned.append(item)
                     }
+                } else if fileURL.lastPathComponent == "manifest.json" {
+                    let parentURL = fileURL.deletingLastPathComponent()
+                    let parentNameLower = parentURL.lastPathComponent.lowercased()
+                    guard parentNameLower.hasSuffix(".gturbo") else { continue }
+                    // Companion vision packs (*.vision.gturbo) attach to their parent text model,
+                    // not as standalone runnable entries in the catalog (localmgr-xoj.1).
+                    guard !parentNameLower.hasSuffix(".vision.gturbo") else { continue }
+                    guard visitedFiles.insert(canonicalFile).inserted else { continue }
+
+                    let parsed = inspectGTurboManifest(at: fileURL, packDirectoryURL: parentURL)
+                    let size = calculateFolderSize(url: parentURL)
+                    var item = ModelItem(
+                        name: parentURL.deletingPathExtension().lastPathComponent,
+                        fileURL: parentURL,
+                        format: .gturbo,
+                        sizeBytes: size,
+                        engineType: .turboFieldfare,
+                        quantization: parsed.quantization,
+                        contextLength: parsed.contextLength,
+                        layerCount: parsed.numLayers,
+                        headCountKV: parsed.numKVHeads,
+                        turboFieldfareMetadata: parsed.metadata
+                    )
+                    let compat = ModelCompatibilityClassifier.classifyTurboFieldfare(
+                        magicValid: parsed.magicValid,
+                        modelID: parsed.metadata?.modelID,
+                        numLayers: parsed.numLayers,
+                        expertsPerLayer: parsed.metadata?.expertsPerLayer ?? 0,
+                        expertStrideBytes: parsed.metadata?.expertStrideBytes ?? 0
+                    )
+                    item.compatibilityTier = compat.tier
+                    item.compatibilityMessage = compat.message
+                    item.compatibilityRecommendedAction = compat.recommendedAction
+                    scanned.append(item)
                 }
             }
         }
 
         return scanned
+    }
+
+    struct GTurboParsedManifest {
+        let magicValid: Bool
+        let quantization: String
+        let contextLength: Int
+        let numLayers: Int
+        let numKVHeads: Int
+        let metadata: TurboFieldfareMetadata?
+    }
+
+    /// Parses a TurboFieldfare `.gturbo/manifest.json` (`GTurboManifestV1`) and
+    /// checks for a sibling `<stem>.vision.gturbo` companion pack without copying weights.
+    nonisolated static func inspectGTurboManifest(at manifestURL: URL, packDirectoryURL: URL) -> GTurboParsedManifest {
+        let resolvedURL = realpathURL(for: manifestURL)
+        guard let data = try? Data(contentsOf: resolvedURL),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return GTurboParsedManifest(magicValid: false, quantization: "GTURBO", contextLength: 16384, numLayers: 30, numKVHeads: 8, metadata: nil)
+        }
+
+        let magic = json["magic"] as? String
+        let magicValid = (magic == "GTURBO")
+        let modelID = (json["modelID"] as? String) ?? packDirectoryURL.deletingPathExtension().lastPathComponent
+        let arch = json["arch"] as? [String: Any]
+        let numLayers = (json["numLayers"] as? Int) ?? (arch?["numLayers"] as? Int) ?? 30
+        let numKVHeads = (arch?["numKVHeads"] as? Int) ?? (arch?["numFullKVHeads"] as? Int) ?? 8
+        let expertsPerLayer = (json["expertsPerLayer"] as? Int) ?? (arch?["numExperts"] as? Int) ?? 128
+        let expertStrideBytes: Int64 = {
+            if let v = json["expertStride"] as? Int64 { return v }
+            if let v = json["expertStride"] as? Int { return Int64(v) }
+            if let v = json["expertStride"] as? UInt64 { return Int64(clamping: v) }
+            return 3_523_215 // ~3.36 MiB default
+        }()
+
+        // Quantization label from quant.routedExpert.weightBits when present
+        var quantLabel = "GTURBO-4bit"
+        if let quant = json["quant"] as? [String: Any],
+           let routed = quant["routedExpert"] as? [String: Any],
+           let bits = routed["weightBits"] as? Int {
+            quantLabel = "GTURBO-\(bits)bit"
+        }
+
+        // Compute resident core bytes from non-expert files in manifest.files (fallback ~1.35 GiB)
+        var fileCount = 0
+        var nonExpertSum: Int64 = 0
+        if let files = json["files"] as? [String: [String: Any]] {
+            fileCount = files.count
+            for (filename, meta) in files {
+                let lower = filename.lowercased()
+                if lower.contains("expert") { continue }
+                if let s = meta["size"] as? Int64 {
+                    nonExpertSum += s
+                } else if let s = meta["size"] as? Int {
+                    nonExpertSum += Int64(s)
+                } else if let s = meta["size"] as? UInt64 {
+                    nonExpertSum += Int64(clamping: s)
+                }
+            }
+        }
+        let residentCoreBytes: Int64 = nonExpertSum >= 200_000_000 ? nonExpertSum : 1_449_551_462
+
+        // Detect optional sibling <stem>.vision.gturbo directory
+        let stem = packDirectoryURL.deletingPathExtension().lastPathComponent
+        let siblingVisionURL = packDirectoryURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("\(stem).vision.gturbo")
+        let visionManifest = realpathURL(for: siblingVisionURL).appendingPathComponent("manifest.json")
+        let visionPackURL: URL? = FileManager.default.fileExists(atPath: visionManifest.path) ? siblingVisionURL : nil
+
+        let metadata = TurboFieldfareMetadata(
+            modelID: modelID,
+            numLayers: numLayers,
+            expertsPerLayer: expertsPerLayer,
+            expertStrideBytes: expertStrideBytes,
+            residentCoreBytes: residentCoreBytes,
+            visionPackURL: visionPackURL,
+            fileCount: fileCount
+        )
+        return GTurboParsedManifest(
+            magicValid: magicValid,
+            quantization: quantLabel,
+            contextLength: 16384,
+            numLayers: numLayers,
+            numKVHeads: numKVHeads,
+            metadata: metadata
+        )
     }
 
     nonisolated static func calculateFolderSize(url: URL) -> Int64 {

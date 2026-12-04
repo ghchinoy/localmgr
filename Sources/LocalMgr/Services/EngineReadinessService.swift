@@ -24,6 +24,7 @@ class EngineReadinessService: ObservableObject {
     @Published var statuses: [EngineType: EngineComponentStatus] = [:]
     @Published var hfInstalled: Bool = false
     @Published var hfPath: String?
+    @Published var turboFieldfareCapabilities: TurboFieldfareCapabilities = .stockDefault
 
     /// Every `DiagnosticCheck` currently known to this service (all engines
     /// plus the Hugging Face CLI check), flattened for consumption by a
@@ -175,6 +176,10 @@ class EngineReadinessService: ObservableObject {
                     version = await LocalEngineVersionProber.probeMLX(resolvedPath: resolvedPath)
                 case .liteRT:
                     version = await LocalEngineVersionProber.probeLiteRT(resolvedPath: resolvedPath)
+                case .turboFieldfare:
+                    let caps = await Self.probeTurboFieldfareCapabilities(resolvedPath: resolvedPath)
+                    self.turboFieldfareCapabilities = caps
+                    version = caps.supports128Slots ? "Metal 4 (128-slot)" : "Metal 4"
                 default:
                     break
                 }
@@ -222,6 +227,7 @@ class EngineReadinessService: ObservableObject {
         case .kokoro: return "Install Kokoro server binary or place in App Support"
         case .gemmaCpp: return "Compile gemma.cpp binary and place in App Support"
         case .liteRT: return "Install via: uv tool install ai-edge-litert or pip install ai-edge-litert"
+        case .turboFieldfare: return "Build drumih/turbo-fieldfare (macOS 26+ / Metal 4) and place TurboFieldfareServer in PATH or Application Support/LocalMgr/Engines/"
         }
     }
 
@@ -230,11 +236,63 @@ class EngineReadinessService: ObservableObject {
         case .llamaCpp: return "brew install llama.cpp"
         case .mlx: return "uv tool install mlx-lm"
         case .liteRT: return "uv tool install ai-edge-litert"
-        case .kokoro, .gemmaCpp: return nil
+        case .kokoro, .gemmaCpp, .turboFieldfare: return nil
         }
     }
 
     private func findBinaryPath(name: String) -> String? {
         return EngineProbe.resolveBinaryPath(name: name)
+    }
+
+    /// Runs `TurboFieldfareServer --help` off-main to detect supported CLI flags
+    /// (stock vs. fork capabilities) so LocalMgr never passes unsupported flags.
+    private static func probeTurboFieldfareCapabilities(resolvedPath: String) async -> TurboFieldfareCapabilities {
+        await Task.detached(priority: .utility) {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: resolvedPath)
+            process.arguments = ["--help"]
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+            do {
+                try process.run()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                let output = String(decoding: data, as: UTF8.self)
+                return TurboFieldfareCapabilities.parse(helpOutput: output)
+            } catch {
+                return .stockDefault
+            }
+        }.value
+    }
+}
+
+/// Capabilities probed once from `TurboFieldfareServer --help` so LocalMgr safely
+/// distinguishes stock `drumih/turbo-fieldfare` binaries from forks supporting
+/// 128 expert-cache slots or `--prefill-chunk-tokens`.
+struct TurboFieldfareCapabilities: Equatable, Sendable {
+    let supports128Slots: Bool
+    let supportsPrefillChunkTokens: Bool
+    let supportsEarlyExpertRead: Bool
+    let supportsModelID: Bool
+
+    static let stockDefault = TurboFieldfareCapabilities(
+        supports128Slots: false,
+        supportsPrefillChunkTokens: false,
+        supportsEarlyExpertRead: false,
+        supportsModelID: true
+    )
+
+    static func parse(helpOutput: String) -> TurboFieldfareCapabilities {
+        let has128 = helpOutput.contains("--expert-cache-slots") && helpOutput.contains("128")
+        let hasPrefillChunk = helpOutput.contains("--prefill-chunk-tokens")
+        let hasEarlyRead = helpOutput.contains("--early-expert-read")
+        let hasModelID = helpOutput.contains("--model-id")
+        return TurboFieldfareCapabilities(
+            supports128Slots: has128,
+            supportsPrefillChunkTokens: hasPrefillChunk,
+            supportsEarlyExpertRead: hasEarlyRead,
+            supportsModelID: hasModelID
+        )
     }
 }

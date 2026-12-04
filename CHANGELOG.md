@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-04
+
+_Minor release (Build 26) adding experimental TurboFieldfare (Swift + Metal 4 SSD-streaming) engine support for 26B MoE `.gturbo` models on macOS 26+ and all-engine Darwin `phys_footprint` telemetry._
+
+### Added
+- **Experimental TurboFieldfare Engine (macOS 26+ / Metal 4):** Added `EngineType.turboFieldfare` (`TurboFieldfareServer`) and `ModelFormat.gturbo` as an off-by-default experimental engine gated at runtime by macOS 26+ (`AppSettings.isTurboFieldfareOSCompatible`), with `SettingsView` toggle support and cached `--help` capability probing for stock vs. fork CLI flags (`[localmgr-xoj]`, `[localmgr-xoj.1]`).
+- **BYOF `.gturbo` Vault Discovery & Resident-RAM Fit Score:** `ModelCatalogService` parses `.gturbo/manifest.json` (`GTurboManifestV1`), pairs optional sibling `*.vision.gturbo` packs without duplicating catalog rows, and computes resident-RAM Predictive Fit Scores (`resident_core + slots * expertStride * numLayers + FP16_KV`) so 8–16 GB Macs receive accurate fit predictions instead of raw on-disk pack sizes (`[localmgr-xoj.1]`).
+- **TurboFieldfare Auto-Tuning & All-Engine Darwin `phys_footprint` Telemetry:** Added `HardwareAutoTuner.turboFieldfareFlags` (RAM-tiered `--expert-cache-slots`, M1–M3 vs. M4–M5 `--early-expert-read`, discrete `--max-context` snapping, fork-gated `--prefill-chunk-tokens 256`) and Darwin `proc_pid_rusage` (`RUSAGE_INFO_V4` `ri_phys_footprint` + `ri_diskio_bytesread`) + host `swapouts` delta telemetry surfaced in `ModelInspectorView` for all active engines (`[localmgr-xoj.2]`).
+- **Documentation & Apache-2.0 Attribution:** Documented `.gturbo` setup, binary placement, `HF_HUB_DISABLE_XET=1` macOS download guidance, `TurboFieldfareRepack --verify-install`, and Apache-2.0 attribution to `drumih/turbo-fieldfare` and `ghchinoy/turbo-fieldfare` (`[localmgr-xoj.3]`).
+
 ## [0.11.0] - 2026-12-03
 
 _Minor release (Build 25) evolving telemetry to an embedded SQLite database (WAL mode), expanding OpenTelemetry GenAI semantic conventions with SHA-256 prompt content hashing, and introducing a Telemetry-Driven Parameter Advisor._
@@ -274,7 +284,8 @@ _Initial alpha release (Build 1)._
 - **Process Crash Recovery:** attach process `terminationHandler` to catch startup failures and preserve live terminal output (`lastRunModelID`) pinned on screen indefinitely after termination.
 - **Astral `uv` Tool Resolution:** probe `~/.local/bin/`, `~/.cargo/bin/`, and `~/.local/share/uv/tools/` for engine binaries and recognize `litert-benchmark` as an alias for LiteRT execution.
 
-[Unreleased]: https://github.com/ghchinoy/localmgr/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/ghchinoy/localmgr/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/ghchinoy/localmgr/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/ghchinoy/localmgr/compare/v0.10.4...v0.11.0
 [0.10.4]: https://github.com/ghchinoy/localmgr/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/ghchinoy/localmgr/compare/v0.10.2...v0.10.3

@@ -32,7 +32,8 @@ struct ModelInspectorView: View {
     }
 
     var breakdown: MemoryPressureBreakdown {
-        model.memoryPressure(forContextLength: Int(contextLengthSlider))
+        let slots = HardwareAutoTuner.recommendedTurboFieldfareSlots(physicalMemoryBytes: monitor.totalRAMBytes)
+        return model.memoryPressure(forContextLength: Int(contextLengthSlider), expertCacheSlots: slots)
     }
 
     var fitScore: MemoryFitScore {
@@ -283,7 +284,7 @@ struct ModelInspectorView: View {
 
                 HStack(spacing: 20) {
                     VStack(alignment: .leading) {
-                        Text("Model Weights")
+                        Text(model.format == .gturbo ? "Resident Weights + Cache" : "Model Weights")
                             .font(.caption2)
                             .foregroundColor(.secondary)
                         Text(breakdown.formattedWeights)
@@ -303,6 +304,26 @@ struct ModelInspectorView: View {
                         Text(breakdown.formattedTotal)
                             .font(.subheadline.bold())
                             .foregroundColor(fitScore == .thrashing ? .red : .primary)
+                    }
+                    if runner.activeModel?.id == model.id && monitor.activeEngineFootprintBytes > 0 {
+                        VStack(alignment: .leading) {
+                            Text("Live phys_footprint")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                            Text(Int64(clamping: monitor.activeEngineFootprintBytes).formatted(.byteCount(style: .file)))
+                                .font(.subheadline.bold().monospacedDigit())
+                                .foregroundColor(.accentColor)
+                        }
+                        if monitor.activeEngineDiskReadBytes > 0 {
+                            VStack(alignment: .leading) {
+                                Text("SSD Read")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                Text(Int64(clamping: monitor.activeEngineDiskReadBytes).formatted(.byteCount(style: .file)))
+                                    .font(.subheadline.monospacedDigit())
+                                    .foregroundColor(.secondary)
+                            }
+                        }
                     }
                 }
             }
